@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../services/api';
 import {
   ALLOWED_TIME_SLOTS,
   VISIT_TYPES,
-  calculatePayableFee,
-  getApiBaseUrl
+  calculatePayableFee
 } from '../utils/appointmentUtils';
 
 function getTodayDateString() {
@@ -11,6 +13,9 @@ function getTodayDateString() {
 }
 
 export default function BookAppointmentPage() {
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [doctorsError, setDoctorsError] = useState('');
@@ -20,7 +25,8 @@ export default function BookAppointmentPage() {
   const [timeSlot, setTimeSlot] = useState(ALLOWED_TIME_SLOTS[0]);
   const [visitType, setVisitType] = useState('in-person');
 
-  const [submitMessage, setSubmitMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [bookedAppointmentNo, setBookedAppointmentNo] = useState('');
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
@@ -31,13 +37,7 @@ export default function BookAppointmentPage() {
       setDoctorsError('');
 
       try {
-        const response = await fetch(`${getApiBaseUrl()}/doctors`);
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to load doctors.');
-        }
-
+        const data = await apiRequest('/doctors');
         const list = Array.isArray(data) ? data : data.doctors || data.data || [];
         if (!ignore) {
           setDoctors(list);
@@ -69,10 +69,10 @@ export default function BookAppointmentPage() {
     ? calculatePayableFee(Number(selectedDoctor.consultationFee), visitType)
     : null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError('');
-    setSubmitMessage('');
+    setBookedAppointmentNo('');
 
     if (!doctorId) {
       setSubmitError('Please select an available doctor.');
@@ -84,9 +84,27 @@ export default function BookAppointmentPage() {
       return;
     }
 
-    setSubmitMessage(
-      `Ready to book ${visitType} consultation with ${selectedDoctor?.name || 'selected doctor'} on ${date} at ${timeSlot} (Estimated Fee: ₹${payableFee}). API submission will be connected in Task 2.`
-    );
+    setSubmitting(true);
+    try {
+      const data = await apiRequest('/appointments', {
+        method: 'POST',
+        token,
+        body: { doctorId, date, timeSlot, visitType }
+      });
+
+      const created = data.appointment || data.data || data;
+      const appointmentNo = created?.appointmentNo || data.appointmentNo;
+      setBookedAppointmentNo(appointmentNo || 'Confirmed');
+    } catch (err) {
+      if (err.status === 401) {
+        logout();
+        navigate('/', { replace: true });
+        return;
+      }
+      setSubmitError(err.message || 'Unable to book appointment. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -158,9 +176,17 @@ export default function BookAppointmentPage() {
             </div>
           )}
 
-          {submitMessage && (
+          {bookedAppointmentNo && (
             <div className="alert alert-success" role="status">
-              {submitMessage}
+              <div>
+                Appointment booked successfully! Appointment No:{' '}
+                <strong>{bookedAppointmentNo}</strong>
+              </div>
+              <div className="inline-links">
+                <Link to="/my-appointments" className="btn btn-primary btn-sm">
+                  View My Appointments
+                </Link>
+              </div>
             </div>
           )}
 
@@ -236,8 +262,12 @@ export default function BookAppointmentPage() {
               <strong>{payableFee !== null ? `₹${payableFee}` : 'Select a doctor'}</strong>
             </div>
 
-            <button type="submit" className="btn btn-primary btn-block" disabled={!doctorId}>
-              Confirm Booking
+            <button
+              type="submit"
+              className="btn btn-primary btn-block"
+              disabled={!doctorId || submitting}
+            >
+              {submitting ? 'Booking appointment…' : 'Confirm Booking'}
             </button>
           </form>
         </div>

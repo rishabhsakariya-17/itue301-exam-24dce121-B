@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getApiBaseUrl } from '../utils/appointmentUtils';
+import { apiRequest } from '../services/api';
 
 export default function LoginPage() {
   const { user, token, role, login } = useAuth();
@@ -45,18 +45,10 @@ export default function LoginPage() {
           ? { email: email.trim(), password }
           : { name: name.trim(), email: email.trim(), phone: phone.trim(), password };
 
-      const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
+      const data = await apiRequest(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: payload
       });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        setError(data.message || 'Authentication failed. Please try again.');
-        return;
-      }
 
       if (data.token && data.user) {
         login(data.user, data.token);
@@ -68,8 +60,12 @@ export default function LoginPage() {
         setMode('login');
         setPassword('');
       }
-    } catch {
-      setError('Unable to reach the server. Please verify the backend is running.');
+    } catch (err) {
+      setError(
+        err.status
+          ? err.message
+          : 'Unable to reach the server. Please verify the backend is running.'
+      );
     } finally {
       setLoading(false);
     }
