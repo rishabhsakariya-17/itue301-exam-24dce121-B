@@ -57,16 +57,31 @@ async function createAppointment(req, res, next) {
 
     const fee = computeServerFee(doctor.consultationFee, visitType);
 
-    const appointment = await Appointment.create({
-      appointmentNo: generateAppointmentNo(),
-      patientId: req.user.id,
-      doctorId: doctor._id,
-      date,
-      timeSlot,
-      visitType,
-      fee,
-      status: 'booked'
-    });
+    let appointment;
+    try {
+      appointment = await Appointment.create({
+        appointmentNo: generateAppointmentNo(),
+        patientId: req.user.id,
+        doctorId: doctor._id,
+        date,
+        timeSlot,
+        visitType,
+        fee,
+        status: 'booked'
+      });
+    } catch (createErr) {
+      if (
+        createErr.code === 11000 &&
+        createErr.keyPattern &&
+        createErr.keyPattern.doctorId
+      ) {
+        return res.status(409).json({
+          success: false,
+          message: 'This time slot is already booked for the selected doctor.'
+        });
+      }
+      throw createErr;
+    }
 
     await appointment.populate('doctorId', 'name specialization');
 

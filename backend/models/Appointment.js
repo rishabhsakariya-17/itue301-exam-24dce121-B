@@ -20,6 +20,13 @@ const ALLOWED_STATUSES = [
   'cancelled'
 ];
 
+const ACTIVE_SLOT_STATUSES = [
+  'booked',
+  'checked-in',
+  'in-consultation',
+  'completed'
+];
+
 const appointmentSchema = new mongoose.Schema(
   {
     appointmentNo: {
@@ -64,6 +71,25 @@ const appointmentSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Non-unique compound index for slot queries (allows cancelled history on same slot)
+appointmentSchema.index({ doctorId: 1, date: 1, timeSlot: 1 });
+
+// Partial unique index enforces atomic concurrency safety for active bookings only,
+// allowing cancelled slots to be rebooked without race-condition double bookings.
+appointmentSchema.index(
+  { doctorId: 1, date: 1, timeSlot: 1 },
+  {
+    name: 'unique_active_slot_per_doctor',
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ACTIVE_SLOT_STATUSES }
+    }
+  }
+);
+
+// Patient appointment history sorted newest first
+appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);
 module.exports.ALLOWED_TIME_SLOTS = ALLOWED_TIME_SLOTS;

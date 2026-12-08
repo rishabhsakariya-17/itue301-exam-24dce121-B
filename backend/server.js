@@ -2,6 +2,7 @@ require('dotenv').config();
 const cors = require('cors');
 const express = require('express');
 const connectDB = require('./config/db');
+const seedDatabase = require('./config/seed');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 const requestLogger = require('./middleware/requestLogger');
 const appointmentRoutes = require('./routes/appointmentRoutes');
@@ -29,6 +30,7 @@ async function startServer() {
   }
 
   await connectDB();
+  await seedDatabase();
   app.listen(PORT, () => {
     console.log(`MediSlot backend running on http://localhost:${PORT}`);
   });
