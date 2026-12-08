@@ -11,4 +11,11 @@ Measured using `npm run build` (`vite build`) before and after applying `React.l
 | Before lazy loading (static import) | `dist/assets/index-CCRmvoOZ.js` (`183.58 kB`, gzip `58.96 kB`) | None (bundled in main JS) |
 | After lazy loading (`React.lazy` + `Suspense`) | `dist/assets/index-B_twMgRf.js` (`183.16 kB`, gzip `59.21 kB`) | `dist/assets/DoctorPanel-kH9usNnz.js` (`1.85 kB`, gzip `0.73 kB`) |
 
-*(Full setup, API documentation, caching benchmarks, and scaling analysis will be completed in the upcoming tasks.)*
+## Richardson Maturity Model (RMM)
+
+**Level Achieved: Level 2 (HTTP Verbs and Status Codes over Resource URIs)**
+
+This API achieves Level 2 because every entity is exposed under distinct resource URIs (`/api/v1/doctors`, `/api/v1/appointments`, `/api/v1/appointments/:id/cancel`, `/api/v1/appointments/:id/status`) manipulated with appropriate HTTP verbs (`GET`, `POST`, `PATCH`).  
+Responses use standard HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`) with structured JSON payloads rather than hypermedia HATEOAS links (Level 3).
+
+*(Full setup, caching benchmarks, and scaling analysis will be completed in the upcoming tasks.)*
