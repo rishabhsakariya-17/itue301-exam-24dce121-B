@@ -1,9 +1,22 @@
 const mongoose = require('mongoose');
+const { DOCTORS_CACHE_KEY, doctorCache } = require('../config/cache');
 const Doctor = require('../models/Doctor');
 
 async function getDoctors(req, res, next) {
   try {
-    const doctors = await Doctor.find().sort({ name: 1 });
+    const cachedDoctors = doctorCache.get(DOCTORS_CACHE_KEY);
+    if (cachedDoctors) {
+      res.set('X-Cache', 'HIT');
+      return res.status(200).json({
+        success: true,
+        doctors: cachedDoctors
+      });
+    }
+
+    const doctors = await Doctor.find().sort({ name: 1 }).lean();
+    doctorCache.set(DOCTORS_CACHE_KEY, doctors);
+    res.set('X-Cache', 'MISS');
+
     return res.status(200).json({
       success: true,
       doctors
@@ -43,6 +56,9 @@ async function updateDoctorAvailability(req, res, next) {
         message: 'Doctor not found.'
       });
     }
+
+    // Invalidate cached doctor list so updated availability is reflected immediately
+    doctorCache.del(DOCTORS_CACHE_KEY);
 
     return res.status(200).json({
       success: true,

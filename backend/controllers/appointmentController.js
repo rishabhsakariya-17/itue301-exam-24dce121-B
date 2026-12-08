@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const appointmentEvents = require('../events/appointmentEvents');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 
@@ -84,6 +85,14 @@ async function createAppointment(req, res, next) {
     }
 
     await appointment.populate('doctorId', 'name specialization');
+
+    // Emit non-blocking background reminder event before returning 201
+    appointmentEvents.emit('appointment-booked', {
+      appointmentNo: appointment.appointmentNo,
+      doctorName: doctor.name,
+      date: date.toISOString().slice(0, 10),
+      timeSlot: appointment.timeSlot
+    });
 
     return res.status(201).json({
       success: true,

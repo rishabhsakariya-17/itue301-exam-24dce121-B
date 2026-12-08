@@ -3,15 +3,18 @@ const cors = require('cors');
 const express = require('express');
 const connectDB = require('./config/db');
 const seedDatabase = require('./config/seed');
+const registerReminderListener = require('./listeners/reminderListener');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 const requestLogger = require('./middleware/requestLogger');
 const appointmentRoutes = require('./routes/appointmentRoutes');
 const authRoutes = require('./routes/authRoutes');
 const doctorRoutes = require('./routes/doctorRoutes');
 
+registerReminderListener();
+
 const app = express();
 
-app.use(cors());
+app.use(cors({ exposedHeaders: ['X-Cache'] }));
 app.use(express.json());
 app.use(requestLogger);
 
